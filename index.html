@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElevenLabs Conversational AI</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0d0d0f;
+      color: #e8e8ed;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #18181b;
+      border: 1px solid #2a2a2f;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .header { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #6c63ff, #a855f7);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    h1 { font-size: 18px; font-weight: 600; }
+    h1 span { color: #888; font-weight: 400; font-size: 14px; display: block; margin-top: 2px; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 13px; color: #aaa; font-weight: 500; }
+
+    input[type="text"], input[type="password"], select, textarea {
+      background: #0d0d0f;
+      border: 1px solid #2a2a2f;
+      border-radius: 8px;
+      color: #e8e8ed;
+      font-size: 14px;
+      padding: 10px 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #6c63ff; }
+    input::placeholder, textarea::placeholder { color: #555; }
+    select option { background: #18181b; }
+    textarea { resize: vertical; min-height: 72px; line-height: 1.5; }
+
+    .row { display: flex; gap: 12px; }
+    .row .field { flex: 1; }
+
+    /* Mic row */
+    .mic-row { display: flex; gap: 8px; align-items: flex-end; }
+    .mic-row .field { flex: 1; }
+    .btn-sm {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #2a2a2f;
+      background: #0d0d0f;
+      color: #aaa;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-sm:hover { border-color: #6c63ff; color: #e8e8ed; }
+
+    /* Mic level bar */
+    .mic-level-wrap {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: #666;
+    }
+    .mic-level-track {
+      flex: 1; height: 4px;
+      background: #2a2a2f; border-radius: 2px; overflow: hidden;
+    }
+    .mic-level-fill {
+      height: 100%; width: 0%;
+      background: #22c55e;
+      border-radius: 2px;
+      transition: width 0.05s linear;
+    }
+    .mic-level-fill.loud { background: #f59e0b; }
+    .mic-level-fill.clipping { background: #ef4444; }
+
+    /* Status bar */
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #0d0d0f; border: 1px solid #2a2a2f;
+      border-radius: 10px; padding: 12px 16px;
+    }
+    .status-dot-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #444; transition: background 0.3s; }
+    .dot.connected { background: #22c55e; box-shadow: 0 0 6px #22c55e88; }
+    .dot.connecting { background: #f59e0b; animation: pulse 1s infinite; }
+    .dot.error { background: #ef4444; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+
+    .status-right { display: flex; align-items: center; gap: 8px; }
+    .mode-badge {
+      font-size: 12px; padding: 3px 10px; border-radius: 20px;
+      background: #2a2a2f; color: #888; transition: all 0.3s;
+    }
+    .mode-badge.speaking { background: #6c63ff22; color: #a78bfa; border: 1px solid #6c63ff44; }
+    .mode-badge.listening { background: #22c55e22; color: #4ade80; border: 1px solid #22c55e44; }
+
+    /* Live input volume while connected */
+    .input-vol-wrap {
+      display: none; align-items: center; gap: 6px; font-size: 11px; color: #666;
+    }
+    .input-vol-wrap.visible { display: flex; }
+    .input-vol-track { width: 48px; height: 3px; background: #2a2a2f; border-radius: 2px; overflow: hidden; }
+    .input-vol-fill { height: 100%; width: 0%; background: #6c63ff; border-radius: 2px; }
+
+    /* Visualizer */
+    .visualizer {
+      display: flex; align-items: center; justify-content: center;
+      gap: 4px; height: 48px;
+    }
+    .bar {
+      width: 4px; background: #6c63ff; border-radius: 2px;
+      height: 6px; opacity: 0.25; transition: height 0.08s ease, opacity 0.08s ease;
+    }
+    .bar.active { opacity: 1; }
+
+    /* Transcript */
+    .transcript-wrap { display: flex; flex-direction: column; gap: 8px; }
+    .transcript-label { font-size: 13px; color: #aaa; font-weight: 500; }
+    #transcript {
+      background: #0d0d0f; border: 1px solid #2a2a2f; border-radius: 10px;
+      padding: 14px; height: 180px; overflow-y: auto;
+      font-size: 13px; line-height: 1.6;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .msg { display: flex; flex-direction: column; gap: 2px; }
+    .msg-role { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .msg-role.user { color: #6c63ff; }
+    .msg-role.agent { color: #a855f7; }
+    .msg-text { color: #ccc; }
+    .empty-state { color: #555; font-size: 13px; margin: auto; text-align: center; }
+
+    /* Controls */
+    .controls { display: flex; gap: 10px; }
+    .btn {
+      flex: 1; padding: 12px; border-radius: 10px; border: none;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-connect { background: linear-gradient(135deg, #6c63ff, #a855f7); color: #fff; }
+    .btn-disconnect { background: #2a2a2f; color: #ef4444; border: 1px solid #3a2a2a; }
+    .btn-mute {
+      background: #2a2a2f; color: #e8e8ed; border: 1px solid #2a2a2f;
+      flex: 0 0 auto; width: 46px; padding: 12px 0; font-size: 18px;
+    }
+
+    .volume-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #888; }
+    input[type="range"] { flex: 1; accent-color: #6c63ff; cursor: pointer; }
+
+    .error-msg {
+      font-size: 12px; color: #ef4444;
+      background: #ef444411; border: 1px solid #ef444430;
+      border-radius: 8px; padding: 8px 12px; display: none;
+    }
+    .error-msg.visible { display: block; }
+
+    details { border: 1px solid #2a2a2f; border-radius: 8px; }
+    summary {
+      padding: 10px 14px; font-size: 13px; color: #888;
+      cursor: pointer; user-select: none; list-style: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: '▶ '; font-size: 10px; }
+    details[open] summary::before { content: '▼ '; }
+    details[open] .details-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="logo">🎙</div>
+      <h1>ElevenLabs Voice Agent <span>Conversational AI Tester</span></h1>
+    </div>
+
+    <!-- Agent ID -->
+    <div class="field">
+      <label for="agentId">Agent ID</label>
+      <input type="text" id="agentId" placeholder="e.g. agent_7901kq75p539f49vb37ab6ja5xbj" />
+    </div>
+
+    <!-- Microphone selector -->
+    <div class="field">
+      <label>Microphone</label>
+      <div class="mic-row">
+        <div class="field" style="margin:0">
+          <select id="micSelect"><option value="">— select microphone —</option></select>
+        </div>
+        <button class="btn-sm" id="btnRefreshMic">↺ Refresh</button>
+        <button class="btn-sm" id="btnTestMic">Test</button>
+      </div>
+      <div class="mic-level-wrap" id="micLevelWrap">
+        <span>Mic level:</span>
+        <div class="mic-level-track"><div class="mic-level-fill" id="micLevelFill"></div></div>
+        <span id="micLevelPct">0%</span>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div class="status-bar">
+      <div class="status-dot-wrap">
+        <div class="dot" id="dot"></div>
+        <span id="statusText">Disconnected</span>
+      </div>
+      <div class="status-right">
+        <div class="input-vol-wrap" id="inputVolWrap">
+          🎤 <div class="input-vol-track"><div class="input-vol-fill" id="inputVolFill"></div></div>
+        </div>
+        <div class="mode-badge" id="modeBadge">idle</div>
+      </div>
+    </div>
+
+    <!-- Visualizer (agent output) -->
+    <div class="visualizer" id="visualizer"></div>
+
+    <!-- Transcript -->
+    <div class="transcript-wrap">
+      <div class="transcript-label">Transcript</div>
+      <div id="transcript">
+        <div class="empty-state">Start a conversation to see the transcript here.</div>
+      </div>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- Text message input (active while connected) -->
+    <div class="text-send-row" id="textSendRow" style="display:none; gap:8px; display:none">
+      <input type="text" id="textInput" placeholder="Type a message to test text input…" style="flex:1" />
+      <button class="btn-sm" id="btnSendText" style="padding:10px 16px">Send</button>
+    </div>
+
+    <!-- Advanced options -->
+    <details>
+      <summary>Advanced options</summary>
+      <div class="details-body">
+        <div class="field">
+          <label for="connType">Connection type</label>
+          <select id="connType">
+            <option value="websocket">WebSocket (default)</option>
+            <option value="webrtc">WebRTC (better for audio quality)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="apiKey">API Key <span style="font-weight:400;color:#555">(optional — for private agents)</span></label>
+          <input type="password" id="apiKey" placeholder="sk_..." />
+        </div>
+        <div class="field">
+          <label for="promptOverride">System Prompt override <span style="font-weight:400;color:#555">(optional)</span></label>
+          <textarea id="promptOverride" placeholder="e.g. You are a helpful, friendly voice assistant. Keep responses short and natural."></textarea>
+        </div>
+      </div>
+    </details>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn btn-connect" id="btnConnect">Connect</button>
+      <button class="btn btn-disconnect" id="btnDisconnect" disabled>Disconnect</button>
+      <button class="btn btn-mute" id="btnMute" disabled title="Mute / Unmute">🎤</button>
+    </div>
+
+    <div class="volume-row">
+      <span>🔈</span>
+      <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="1" />
+      <span>🔊</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Conversation } from 'https://esm.sh/@elevenlabs/client';
+
+    // --- UI refs ---
+    const agentIdInput    = document.getElementById('agentId');
+    const apiKeyInput     = document.getElementById('apiKey');
+    const promptOverride  = document.getElementById('promptOverride');
+    const micSelect       = document.getElementById('micSelect');
+    const btnRefreshMic   = document.getElementById('btnRefreshMic');
+    const btnTestMic      = document.getElementById('btnTestMic');
+    const micLevelWrap    = document.getElementById('micLevelWrap');
+    const micLevelFill    = document.getElementById('micLevelFill');
+    const micLevelPct     = document.getElementById('micLevelPct');
+    const btnConnect      = document.getElementById('btnConnect');
+    const btnDisconnect   = document.getElementById('btnDisconnect');
+    const btnMute         = document.getElementById('btnMute');
+    const dot             = document.getElementById('dot');
+    const statusText      = document.getElementById('statusText');
+    const modeBadge       = document.getElementById('modeBadge');
+    const transcriptEl    = document.getElementById('transcript');
+    const errorMsg        = document.getElementById('errorMsg');
+    const volumeSlider    = document.getElementById('volumeSlider');
+    const visualizer      = document.getElementById('visualizer');
+    const inputVolWrap    = document.getElementById('inputVolWrap');
+    const inputVolFill    = document.getElementById('inputVolFill');
+    const textSendRow     = document.getElementById('textSendRow');
+    const textInput       = document.getElementById('textInput');
+    const btnSendText     = document.getElementById('btnSendText');
+    const connType        = document.getElementById('connType');
+
+    // --- Visualizer bars ---
+    const BAR_COUNT = 20;
+    const bars = [];
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const b = document.createElement('div');
+      b.className = 'bar';
+      visualizer.appendChild(b);
+      bars.push(b);
+    }
+
+    // --- State ---
+    let conversation     = null;
+    let muted            = false;
+    let animFrame        = null;
+    let testMicStream    = null;
+    let testMicAnimFrame = null;
+
+    // ---------------------------------------------------------------
+    // Microphone device enumeration
+    // ---------------------------------------------------------------
+    async function loadMicDevices() {
+      try {
+        // getUserMedia first so labels are populated
+        const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tmp.getTracks().forEach(t => t.stop());
+      } catch (_) {}
+
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const mics = devices.filter(d => d.kind === 'audioinput');
+      micSelect.innerHTML = '';
+      mics.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.deviceId;
+        opt.textContent = d.label || `Microphone (${d.deviceId.slice(0, 8)}…)`;
+        micSelect.appendChild(opt);
+      });
+      if (mics.length === 0) {
+        micSelect.innerHTML = '<option value="">No microphones found</option>';
+      }
+    }
+
+    btnRefreshMic.addEventListener('click', loadMicDevices);
+    loadMicDevices();
+
+    // ---------------------------------------------------------------
+    // Pre-connection mic test
+    // ---------------------------------------------------------------
+    function stopMicTest() {
+      if (testMicAnimFrame) { cancelAnimationFrame(testMicAnimFrame); testMicAnimFrame = null; }
+      if (testMicStream) { testMicStream.getTracks().forEach(t => t.stop()); testMicStream = null; }
+      micLevelWrap.style.display = 'none';
+      micLevelFill.style.width = '0%';
+      micLevelPct.textContent = '0%';
+      btnTestMic.textContent = 'Test';
+    }
+
+    btnTestMic.addEventListener('click', async () => {
+      if (testMicStream) { stopMicTest(); return; }
+
+      try {
+        const deviceId = micSelect.value;
+        const constraints = { audio: deviceId ? { deviceId: { exact: deviceId } } : true };
+        testMicStream = await navigator.mediaDevices.getUserMedia(constraints);
+        btnTestMic.textContent = 'Stop';
+        micLevelWrap.style.display = 'flex';
+
+        const ctx = new AudioContext();
+        const src = ctx.createMediaStreamSource(testMicStream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const buf = new Uint8Array(analyser.frequencyBinCount);
+
+        function drawTest() {
+          testMicAnimFrame = requestAnimationFrame(drawTest);
+          analyser.getByteFrequencyData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) sum += buf[i];
+          const avg = sum / buf.length;
+          const pct = Math.min(100, Math.round((avg / 255) * 100 * 4));
+          micLevelFill.style.width = pct + '%';
+          micLevelPct.textContent = pct + '%';
+          micLevelFill.className = 'mic-level-fill' + (pct > 80 ? ' clipping' : pct > 50 ? ' loud' : '');
+        }
+        drawTest();
+      } catch (err) {
+        showError('Mic test failed: ' + err.message);
+      }
+    });
+
+    // ---------------------------------------------------------------
+    // Visualizer (driven by SDK's internal frequency data)
+    // ---------------------------------------------------------------
+    function startVisualizer(conv) {
+      const freqBuf = new Uint8Array(BAR_COUNT);
+
+      function draw() {
+        animFrame = requestAnimationFrame(draw);
+
+        // Output (agent speaking) → bars
+        const outData = conv.getOutputByteFrequencyData();
+        bars.forEach((b, i) => {
+          const v = (outData[i] || 0) / 255;
+          b.style.height = Math.max(4, v * 44) + 'px';
+          b.classList.toggle('active', v > 0.05);
+        });
+
+        // Input (user mic) → live volume strip in status bar
+        const vol = conv.getInputVolume();
+        const pct = Math.min(100, Math.round(vol * 100 * 3));
+        inputVolFill.style.width = pct + '%';
+      }
+      draw();
+      inputVolWrap.classList.add('visible');
+    }
+
+    function stopVisualizer() {
+      if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      bars.forEach(b => { b.style.height = '6px'; b.classList.remove('active'); });
+      inputVolWrap.classList.remove('visible');
+      inputVolFill.style.width = '0%';
+    }
+
+    // ---------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------
+    function setStatus(state, text) {
+      dot.className = 'dot ' + state;
+      statusText.textContent = text;
+    }
+
+    function setMode(mode) {
+      modeBadge.className = 'mode-badge ' + (mode || '');
+      modeBadge.textContent = mode || 'idle';
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.add('visible');
+    }
+
+    function clearError() {
+      errorMsg.classList.remove('visible');
+    }
+
+    function addMessage(role, text) {
+      const empty = transcriptEl.querySelector('.empty-state');
+      if (empty) empty.remove();
+      const wrap = document.createElement('div');
+      wrap.className = 'msg';
+      const roleEl = document.createElement('div');
+      roleEl.className = 'msg-role ' + role;
+      roleEl.textContent = role === 'user' ? 'You' : 'Agent';
+      const textEl = document.createElement('div');
+      textEl.className = 'msg-text';
+      textEl.textContent = text;
+      wrap.appendChild(roleEl);
+      wrap.appendChild(textEl);
+      transcriptEl.appendChild(wrap);
+      transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    }
+
+    // ---------------------------------------------------------------
+    // Secure context check
+    // ---------------------------------------------------------------
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showError(
+        'Microphone access requires a secure context. ' +
+        'Open this file via http://localhost — not a plain file:// or http:// URL.'
+      );
+      btnConnect.disabled = true;
+    }
+
+    // ---------------------------------------------------------------
+    // Connect
+    // ---------------------------------------------------------------
+    btnConnect.addEventListener('click', async () => {
+      const agentId = agentIdInput.value.trim();
+      if (!agentId) { showError('Please enter an Agent ID.'); return; }
+      clearError();
+
+      // Stop mic test before connecting so there's only one mic stream
+      stopMicTest();
+
+      setStatus('connecting', 'Connecting…');
+      btnConnect.disabled = true;
+
+      try {
+        const selectedDeviceId = micSelect.value || undefined;
+
+        const opts = {
+          agentId,
+          connectionType: connType.value,
+          ...(selectedDeviceId && { inputDeviceId: selectedDeviceId }),
+
+          onConnect: ({ conversationId }) => {
+            setStatus('connected', 'Connected');
+            btnDisconnect.disabled = false;
+            btnMute.disabled = false;
+            textSendRow.style.display = 'flex';
+            console.log('[ElevenLabs] connected, id:', conversationId);
+          },
+          onDisconnect: (details) => {
+            setStatus('', 'Disconnected');
+            setMode('');
+            btnConnect.disabled = false;
+            btnDisconnect.disabled = true;
+            btnMute.disabled = true;
+            muted = false;
+            btnMute.textContent = '🎤';
+            stopVisualizer();
+            textSendRow.style.display = 'none';
+            conversation = null;
+            console.log('[ElevenLabs] disconnected', details);
+          },
+          onMessage: ({ message, role }) => {
+            console.log('[ElevenLabs] message', role, message);
+            addMessage(role, message);
+          },
+          onError: (msg, context) => {
+            showError('Error: ' + msg);
+            console.error('[ElevenLabs] error:', msg, context);
+          },
+          onStatusChange: ({ status }) => {
+            console.log('[ElevenLabs] status:', status);
+            if (status === 'connected') setStatus('connected', 'Connected');
+            else if (status === 'connecting') setStatus('connecting', 'Connecting…');
+            else setStatus('', 'Disconnected');
+          },
+          onModeChange: ({ mode }) => {
+            console.log('[ElevenLabs] mode:', mode);
+            setMode(mode || '');
+          },
+          onDebug: (data) => {
+            console.log('[ElevenLabs] debug:', data);
+          },
+        };
+
+        // System prompt override
+        const prompt = promptOverride.value.trim();
+        if (prompt) {
+          opts.overrides = { agent: { prompt: { prompt } } };
+        }
+
+        // Private agent: fetch signed URL
+        const apiKey = apiKeyInput.value.trim();
+        if (apiKey) {
+          const res = await fetch(
+            `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`,
+            { headers: { 'xi-api-key': apiKey } }
+          );
+          if (!res.ok) throw new Error(`Failed to get signed URL: ${res.status} ${res.statusText}`);
+          const { signed_url } = await res.json();
+          opts.signedUrl = signed_url;
+          delete opts.agentId;
+        }
+
+        conversation = await Conversation.startSession(opts);
+        startVisualizer(conversation);
+        conversation.setVolume({ volume: parseFloat(volumeSlider.value) });
+
+      } catch (err) {
+        showError(err.message || 'Failed to connect.');
+        setStatus('error', 'Error');
+        btnConnect.disabled = false;
+        console.error(err);
+      }
+    });
+
+    // ---------------------------------------------------------------
+    // Disconnect
+    // ---------------------------------------------------------------
+    btnDisconnect.addEventListener('click', async () => {
+      if (conversation) await conversation.endSession();
+    });
+
+    // ---------------------------------------------------------------
+    // Mute
+    // ---------------------------------------------------------------
+    btnMute.addEventListener('click', () => {
+      if (!conversation) return;
+      muted = !muted;
+      conversation.setMicMuted(muted);
+      btnMute.textContent = muted ? '🔇' : '🎤';
+      btnMute.title = muted ? 'Unmute' : 'Mute';
+    });
+
+    // ---------------------------------------------------------------
+    // Volume
+    // ---------------------------------------------------------------
+    volumeSlider.addEventListener('input', () => {
+      if (conversation) conversation.setVolume({ volume: parseFloat(volumeSlider.value) });
+    });
+
+    // ---------------------------------------------------------------
+    // Text send (bypasses mic — use this to confirm the connection
+    // works if voice isn't being heard)
+    // ---------------------------------------------------------------
+    function sendText() {
+      const text = textInput.value.trim();
+      if (!text || !conversation) return;
+      conversation.sendUserMessage(text);
+      addMessage('user', text);
+      textInput.value = '';
+    }
+    btnSendText.addEventListener('click', sendText);
+    textInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendText(); });
+  </script>
+</body>
+</html>
